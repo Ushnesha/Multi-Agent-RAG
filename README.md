@@ -1,6 +1,6 @@
 # Multi-Agent RAG System
 
-A multi-agent Retrieval-Augmented Generation (RAG) system with Agent2Agent communication, built with **LangGraph**. The pipeline uses three specialized agents—Researcher, Summarizer, and Answer—that work in sequence to answer user questions from a document corpus.
+A multi-agent Retrieval-Augmented Generation (RAG) system with Agent2Agent communication, built with **LangGraph**. The pipeline uses three specialized agents (Researcher, Summarizer, and Answer) that work in sequence to answer user questions from a document corpus.
 
 ## Overview
 
