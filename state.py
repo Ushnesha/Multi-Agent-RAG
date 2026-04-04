@@ -1,15 +1,14 @@
 """
 Shared state for multi-agent RAG system
 """
-from typing import TypedDict, Annotated
-from langgraph.graph.message import add_messages
+from typing import TypedDict
 
 class MultiAgentState(TypedDict):
     """State for each agent"""
     # User query
     user_query: str
-    # messgaes between agents
-    agent_messages: Annotated[list, add_messages]
+    # messages between agents (custom A2A protocol format)
+    agent_messages: list
     # rag components
     retrieved_context: str
     retrieved_documents: list[str]

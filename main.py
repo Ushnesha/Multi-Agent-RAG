@@ -4,6 +4,7 @@ Multi-Agent RAG System with Agent2Agent Communication
 
 import os
 from agent import ResearcherAgent, SummarizerAgent, AnswerAgent
+from a2a_protocol import AgentMessage, create_message
 from state import MultiAgentState
 from langgraph.graph import StateGraph, END
 from dotenv import load_dotenv
@@ -94,34 +95,93 @@ researcher = ResearcherAgent("researcher", vector_store, llm)
 summarizer = SummarizerAgent("summarizer", llm)
 answerer = AnswerAgent("answerer", llm)
 
-# Define workflow nodes
+# Define workflow nodes with Agent2Agent Protocol
 def retrieve_node(state: MultiAgentState) -> MultiAgentState:
-    """Node: Researcher agent retrieves documents"""
+    """Node: Researcher agent retrieves documents using A2A protocol"""
     print(f"\n[Researcher Agent] Retrieving documents...")
-    documents = researcher.retrieve(state['user_query'])
+
+    # Create request message to researcher agent
+    request = create_message(
+        from_agent="workflow",
+        to_agent="researcher",
+        message_type="request",
+        task="retrieve_documents",
+        data={"query": state['user_query']}
+    )
+
+    # Researcher processes the message
+    response = researcher.receive_message(request)
+
+    # Update state from response
+    # documents = researcher.retrieve_documents(state['user_query'])
+    documents = response.get('data', {}).get('documents', [])
+
     state['retrieved_documents'] = documents
     state['retrieved_context'] = "\n\n".join(documents)
+    state['agent_messages'].append(request)
+    state['agent_messages'].append(response)
     state['current_agent'] = "researcher"
     state['workflow_status'] = "retrieving"
+
+    print(f"[A2A Protocol] Retrieved {response['data'].get('count', 0)} documents")
     return state
 
 def summarize_node(state: MultiAgentState) -> MultiAgentState:
-    """Node: Summarizer agent summarizes documents"""
+    """Node: Summarizer agent summarizes documents using A2A protocol"""
     print(f"\n[Summarizer Agent] Summarizing documents...")
-    summary = summarizer.summarize(state['retrieved_documents'])
+
+    # Create request message to summarizer agent
+    request = create_message(
+        from_agent="workflow",
+        to_agent="summarizer",
+        message_type="request",
+        task="summarize_documents",
+        data={"documents": state['retrieved_documents']}
+    )
+
+    # Summarizer processes the message
+    # summary = summarizer.summarize(state['retrieved_documents'])
+    response = summarizer.receive_message(request)
+    summary = response.get('data', {}).get('summary', '')
+    
+    # Update state from response
     state['summary'] = summary
+    state['agent_messages'].append(request)
+    state['agent_messages'].append(response)
     state['current_agent'] = "summarizer"
     state['workflow_status'] = "summarizing"
+
+    print(f"[A2A Protocol] Summarized {response['data'].get('source_count', 0)} documents")
     return state
 
 def answer_node(state: MultiAgentState) -> MultiAgentState:
-    """Node: Answer agent generates answer"""
+    """Node: Answer agent generates answer using A2A protocol"""
     print(f"\n[Answer Agent] Generating answer...")
+
     context = state.get('summary', state.get('retrieved_context', ''))
-    answer = answerer.generate_answer(state['user_query'], context)
+
+    # Create request message to answer agent
+    request = create_message(
+        from_agent="workflow",
+        to_agent="answerer",
+        message_type="request",
+        task="generate_answer",
+        data={"query": state['user_query'], "context": context}
+    )
+
+    # Answer agent processes the message
+    response = answerer.receive_message(request)
+    # answer = answerer.generate_answer(state['user_query'], context)
+    answer = response.get('data', {}).get('answer', '')
+
+    # Update state from response
     state['final_answer'] = answer
+    state['agent_messages'].append(request)
+    state['agent_messages'].append(response)
     state['current_agent'] = "answerer"
     state['workflow_status'] = "complete"
+
+    print(f"[A2A Protocol] Answer generated")
     return state
 
 # Create workflow
@@ -177,6 +237,12 @@ def main():
         print("-" * 80)
         print("Workflow Status:", result["workflow_status"])
         print("Documents Retrieved:", len(result["retrieved_documents"]))
+        print("Agent Messages Exchanged:", len(result["agent_messages"]))
+        print("-" * 80)
+        if result["agent_messages"]:
+            print("\nAgent Communication Log:")
+            for msg in result["agent_messages"]:
+                print(f"  {msg['from_agent']} → {msg['to_agent']}: {msg['task']} ({msg['message_type']})")
         print("-" * 80)
 
 if __name__ == "__main__":
